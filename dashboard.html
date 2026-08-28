@@ -185,9 +185,16 @@
     </div>
 
     <script>
+        // API base URL: local Node server on localhost/XAMPP, deployed
+        // Render backend everywhere else.
+        // TODO: replace this with your actual Render backend URL.
+        const API_BASE_URL = (['localhost', '127.0.0.1'].includes(window.location.hostname))
+            ? 'http://localhost:3000'
+            : 'https://aura-mental-health.onrender.com';
+
         async function fetchLogs() {
             try {
-                const response = await fetch('http://localhost:3000/api/logs');
+                const response = await fetch(`${API_BASE_URL}/api/logs`);
                 const logs = await response.json();
 
                 const tableBody = document.getElementById('logs-table-body');

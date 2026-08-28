@@ -208,6 +208,13 @@
     </div>
 
     <script>
+        // API base URL: local Node server on localhost/XAMPP, deployed
+        // Render backend everywhere else.
+        // TODO: replace this with your actual Render backend URL.
+        const API_BASE_URL = (['localhost', '127.0.0.1'].includes(window.location.hostname))
+            ? 'http://localhost:3000'
+            : 'https://aura-mental-health.onrender.com';
+
         const tabLogin = document.getElementById('tab-login');
         const tabRegister = document.getElementById('tab-register');
         const formLogin = document.getElementById('login-form');
@@ -254,7 +261,7 @@
             msg.style.color = 'var(--moss-light)';
             msg.textContent = 'Creating account...';
 
-            const res = await fetch('http://localhost:3000/api/register', {
+            const res = await fetch(`${API_BASE_URL}/api/register`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -283,7 +290,7 @@
             e.preventDefault();
             const msg = document.getElementById('login-msg');
 
-            const res = await fetch('http://localhost:3000/api/login', {
+            const res = await fetch(`${API_BASE_URL}/api/login`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
