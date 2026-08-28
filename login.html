@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aura - Secure Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* Same "Dusk Garden" tokens as index.html — keep every page in one family */
+        :root {
+            --parchment:      #F6F1E7;
+            --parchment-deep: #EDE5D4;
+            --moss:           #3C4A34;
+            --moss-light:     #6B7F5C;
+            --sage:           #A9BC9C;
+            --dusk-rose:      #C97B7F;
+            --twilight:       #8D7CA6;
+            --ink:            #2A2A24;
+            --error:          #B5484D;
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            color: var(--ink);
+            background-color: var(--parchment);
+            overflow-x: hidden;
+        }
+
+        .font-display { font-family: 'Fraunces', serif; font-optical-sizing: auto; }
+
+        .atmosphere {
+            position: fixed; inset: 0; z-index: 0; overflow: hidden;
+            background: var(--parchment);
+        }
+        .atmosphere::before {
+            content: "";
+            position: absolute; inset: 0; opacity: 0.5;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+            mix-blend-mode: multiply;
+        }
+        .bloom { position: absolute; border-radius: 9999px; filter: blur(90px); opacity: 0.55; will-change: transform; }
+        .bloom-1 { width: 46vw; height: 46vw; background: var(--sage);     top: -14%; left: -10%;  animation: drift-a 46s ease-in-out infinite; }
+        .bloom-2 { width: 38vw; height: 38vw; background: var(--dusk-rose); bottom: -16%; right: -8%; animation: drift-b 54s ease-in-out infinite; }
+        .bloom-3 { width: 30vw; height: 30vw; background: var(--twilight);  top: 38%; right: 18%;   animation: drift-c 60s ease-in-out infinite; opacity: 0.35; }
+
+        @keyframes drift-a { 0%, 100% { transform: translate(0,0) scale(1); } 50% { transform: translate(6vw, 8vh) scale(1.08); } }
+        @keyframes drift-b { 0%, 100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-5vw, -6vh) scale(1.1); } }
+        @keyframes drift-c { 0%, 100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-4vw, 5vh) scale(0.94); } }
+
+        .glass-panel {
+            background: rgba(255, 253, 247, 0.7);
+            backdrop-filter: blur(20px) saturate(1.15);
+            -webkit-backdrop-filter: blur(20px) saturate(1.15);
+            border: 1px solid rgba(255, 255, 255, 0.75);
+            box-shadow: 0 1px 1px rgba(60,74,52,0.03), 0 20px 44px -16px rgba(60,74,52,0.22);
+        }
+
+        /* Signature breathing orb, same cadence as index.html */
+        .orb {
+            background: radial-gradient(circle at 32% 28%, #E4EFDD 0%, var(--sage) 42%, var(--moss-light) 100%);
+            animation: breathe 4.2s ease-in-out infinite;
+        }
+        @keyframes breathe {
+            0%, 100% { transform: scale(1);    box-shadow: 0 0 0 0 rgba(107,127,92,0.30); }
+            50%      { transform: scale(1.12); box-shadow: 0 0 16px 4px rgba(107,127,92,0.20); }
+        }
+
+        @keyframes slideUpFade { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-reveal { animation: slideUpFade 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+        .field {
+            background: rgba(255, 253, 247, 0.65);
+            border: 1px solid rgba(60, 74, 52, 0.14);
+            transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+        }
+        .field:focus {
+            outline: none;
+            border-color: var(--sage);
+            background: rgba(255, 253, 247, 0.95);
+            box-shadow: 0 0 0 4px rgba(169, 188, 156, 0.3);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--moss) 0%, #2E3927 100%);
+            box-shadow: 0 10px 24px -10px rgba(42,52,36,0.5);
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.3s ease, box-shadow 0.25s ease;
+        }
+        .btn-primary:hover { background: linear-gradient(135deg, var(--dusk-rose) 0%, #B96569 100%); transform: translateY(-1px) scale(1.01); }
+        .btn-primary:active { transform: scale(0.98); }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, var(--dusk-rose) 0%, #B96569 100%);
+            box-shadow: 0 10px 24px -10px rgba(201,123,127,0.5);
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+        }
+        .btn-secondary:hover { transform: translateY(-1px) scale(1.01); }
+        .btn-secondary:active { transform: scale(0.98); }
+
+        /* Tab toggle — a single class drives active state, kept simple and robust */
+        .tab-btn {
+            transition: background 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+            color: var(--moss-light);
+        }
+        .tab-btn.tab-active {
+            background: #fff;
+            color: var(--moss);
+            box-shadow: 0 4px 14px -6px rgba(60,74,52,0.25);
+            font-weight: 700;
+        }
+
+        .role-toggle {
+            background: rgba(60, 74, 52, 0.08);
+            border: 1px solid rgba(60, 74, 52, 0.10);
+        }
+        .role-btn {
+            color: var(--moss-light);
+            font-weight: 600;
+            background: transparent;
+            transition: background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+        }
+        .role-btn:hover:not(.role-active) { background: rgba(255, 255, 255, 0.5); transform: translateY(-1px); }
+        .role-btn.role-active {
+            background: #fff;
+            color: var(--moss);
+            box-shadow: 0 4px 14px -6px rgba(60,74,52,0.3);
+        }
+        .role-btn.role-active i { color: var(--dusk-rose); }
+
+        @media (prefers-reduced-motion: reduce) {
+            .animate-reveal, html, .bloom-1, .bloom-2, .bloom-3, .orb, .btn-primary, .btn-secondary {
+                animation: none !important; transition: none !important; scroll-behavior: auto !important;
+            }
+        }
+        button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+            outline: 2px solid var(--moss-light);
+            outline-offset: 2px;
+        }
+    </style>
+</head>
+<body class="h-screen flex items-center justify-center font-sans relative">
+
+    <div class="atmosphere" aria-hidden="true">
+        <div class="bloom bloom-1"></div>
+        <div class="bloom bloom-2"></div>
+        <div class="bloom bloom-3"></div>
+    </div>
+
+    <div class="glass-panel p-8 rounded-[2rem] w-full max-w-md shadow-lg relative z-10 mx-4 opacity-0 animate-reveal">
+        <div class="flex items-center gap-3 mb-8 justify-center">
+            <div class="w-12 h-12 rounded-2xl orb flex-shrink-0"></div>
+            <h1 class="font-display text-3xl font-medium tracking-tight">Aura</h1>
+        </div>
+
+        <!-- Toggle Tabs -->
+        <div class="flex mb-6 bg-white/40 rounded-xl p-1">
+            <button id="tab-login" class="tab-btn tab-active flex-1 py-2 text-sm rounded-lg">Login</button>
+            <button id="tab-register" class="tab-btn flex-1 py-2 text-sm font-bold rounded-lg">Register</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="login-form" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium mb-1" style="color: var(--moss-light);">Email</label>
+                <input type="email" id="login-email" class="field w-full px-4 py-3 rounded-xl" required>
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1" style="color: var(--moss-light);">Password</label>
+                <input type="password" id="login-password" class="field w-full px-4 py-3 rounded-xl" required>
+            </div>
+            <button type="submit" class="btn-primary w-full py-3 mt-2 text-white rounded-xl font-medium">Sign In</button>
+            <p id="login-msg" class="text-sm text-center hidden" style="color: var(--error);"></p>
+        </form>
+
+        <!-- Register Form -->
+        <form id="register-form" class="space-y-4 hidden">
+            <div>
+                <label class="block text-sm font-medium mb-1" style="color: var(--moss-light);">Full Name</label>
+                <input type="text" id="reg-name" class="field w-full px-4 py-3 rounded-xl" required>
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1" style="color: var(--moss-light);">Email</label>
+                <input type="email" id="reg-email" class="field w-full px-4 py-3 rounded-xl" required>
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1" style="color: var(--moss-light);">Password</label>
+                <input type="password" id="reg-password" class="field w-full px-4 py-3 rounded-xl" required>
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-2" style="color: var(--moss-light);">Account Type</label>
+                <div class="role-toggle flex gap-2 p-1 rounded-xl">
+                    <button type="button" id="role-student" class="role-btn role-active flex-1 py-2.5 rounded-lg text-sm flex items-center justify-center gap-2">
+                        <i class="ph-bold ph-student text-base"></i> Student
+                    </button>
+                    <button type="button" id="role-admin" class="role-btn flex-1 py-2.5 rounded-lg text-sm flex items-center justify-center gap-2">
+                        <i class="ph-bold ph-shield-check text-base"></i> Admin
+                    </button>
+                </div>
+                <input type="hidden" id="reg-role" value="Student">
+            </div>
+            <button type="submit" class="btn-secondary w-full py-3 mt-2 text-white rounded-xl font-medium">Create Account</button>
+            <p id="reg-msg" class="text-sm text-center hidden"></p>
+        </form>
+    </div>
+
+    <script>
+        const tabLogin = document.getElementById('tab-login');
+        const tabRegister = document.getElementById('tab-register');
+        const formLogin = document.getElementById('login-form');
+        const formRegister = document.getElementById('register-form');
+
+        // Tab Switching — one class drives the active look, so styling and
+        // markup can evolve independently of this logic.
+        tabRegister.addEventListener('click', () => {
+            formLogin.classList.add('hidden');
+            formRegister.classList.remove('hidden');
+            tabRegister.classList.add('tab-active');
+            tabLogin.classList.remove('tab-active');
+        });
+
+        tabLogin.addEventListener('click', () => {
+            formRegister.classList.add('hidden');
+            formLogin.classList.remove('hidden');
+            tabLogin.classList.add('tab-active');
+            tabRegister.classList.remove('tab-active');
+        });
+
+        // Account type pill toggle — keeps #reg-role's value in sync so the
+        // registration payload below needs no changes at all.
+        const roleStudent = document.getElementById('role-student');
+        const roleAdmin = document.getElementById('role-admin');
+        const roleInput = document.getElementById('reg-role');
+
+        roleStudent.addEventListener('click', () => {
+            roleInput.value = 'Student';
+            roleStudent.classList.add('role-active');
+            roleAdmin.classList.remove('role-active');
+        });
+        roleAdmin.addEventListener('click', () => {
+            roleInput.value = 'Admin';
+            roleAdmin.classList.add('role-active');
+            roleStudent.classList.remove('role-active');
+        });
+
+        // Handle Registration
+        formRegister.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const msg = document.getElementById('reg-msg');
+            msg.className = 'text-sm text-center block';
+            msg.style.color = 'var(--moss-light)';
+            msg.textContent = 'Creating account...';
+
+            const res = await fetch('http://localhost:3000/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    fullName: document.getElementById('reg-name').value,
+                    email: document.getElementById('reg-email').value,
+                    password: document.getElementById('reg-password').value,
+                    role: document.getElementById('reg-role').value
+                })
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                msg.className = 'text-sm text-center block font-medium';
+                msg.style.color = 'var(--moss)';
+                msg.textContent = 'Account created! You can now log in.';
+                formRegister.reset();
+            } else {
+                msg.className = 'text-sm text-center block';
+                msg.style.color = 'var(--error)';
+                msg.textContent = data.error;
+            }
+        });
+
+        // Handle Login
+        formLogin.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const msg = document.getElementById('login-msg');
+
+            const res = await fetch('http://localhost:3000/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    email: document.getElementById('login-email').value,
+                    password: document.getElementById('login-password').value
+                })
+            });
+            const data = await res.json();
+
+            if (res.ok) {
+                localStorage.setItem('aura_token', data.token);
+                localStorage.setItem('aura_role', data.role);
+
+                // Route the user based on their role
+                if (data.role === 'Admin') {
+                    window.location.href = 'dashboard.html';
+                } else {
+                    window.location.href = 'index.html';
+                }
+            } else {
+                msg.textContent = data.error;
+                msg.classList.remove('hidden');
+            }
+        });
+    </script>
+</body>
+</html>

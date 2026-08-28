@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aura - AI Mental Health Assistant</title>
+    <!-- Import Tailwind CSS for rapid styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Import Phosphor Icons for beautiful UI elements -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Import marked.js to render markdown in Aura's replies -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Type pairing: Fraunces (warm, organic display serif) + Plus Jakarta Sans (humanist body) -->
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* ---------------------------------------------------------
+           TOKENS — "Dusk Garden": a slow-breathing, twilight-garden
+           palette. Warm parchment instead of clinical white, moss
+           and dusk-rose instead of clinical teal/blue.
+           ----------------------------------------------------------*/
+        :root {
+            --parchment:      #F6F1E7;
+            --parchment-deep: #EDE5D4;
+            --moss:           #3C4A34;
+            --moss-light:     #6B7F5C;
+            --sage:           #A9BC9C;
+            --dusk-rose:      #C97B7F;
+            --twilight:       #8D7CA6;
+            --ink:            #2A2A24;
+        }
+
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            color: var(--ink);
+            background-color: var(--parchment);
+            overflow: hidden;
+        }
+
+        .font-display {
+            font-family: 'Fraunces', serif;
+            font-optical-sizing: auto;
+        }
+
+        /* ---------------------------------------------------------
+           AMBIENT ATMOSPHERE — slow drifting gradient fields instead
+           of a static mesh. Behaves like light moving through a room
+           over the course of an hour, not a decorative flourish.
+           ----------------------------------------------------------*/
+        .atmosphere {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            overflow: hidden;
+            background: var(--parchment);
+        }
+        .atmosphere::before {
+            /* fine paper grain for tactile warmth, replaces flat white */
+            content: "";
+            position: absolute;
+            inset: 0;
+            opacity: 0.5;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+            mix-blend-mode: multiply;
+        }
+        .bloom {
+            position: absolute;
+            border-radius: 9999px;
+            filter: blur(90px);
+            opacity: 0.55;
+            will-change: transform;
+        }
+        .bloom-1 { width: 46vw; height: 46vw; background: var(--sage);     top: -14%; left: -10%;  animation: drift-a 46s ease-in-out infinite; }
+        .bloom-2 { width: 38vw; height: 38vw; background: var(--dusk-rose); bottom: -16%; right: -8%; animation: drift-b 54s ease-in-out infinite; }
+        .bloom-3 { width: 30vw; height: 30vw; background: var(--twilight);  top: 38%; right: 18%;   animation: drift-c 60s ease-in-out infinite; opacity: 0.35; }
+
+        @keyframes drift-a {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            50%      { transform: translate(6vw, 8vh) scale(1.08); }
+        }
+        @keyframes drift-b {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            50%      { transform: translate(-5vw, -6vh) scale(1.1); }
+        }
+        @keyframes drift-c {
+            0%, 100% { transform: translate(0, 0) scale(1); }
+            50%      { transform: translate(-4vw, 5vh) scale(0.94); }
+        }
+
+        /* ---------------------------------------------------------
+           GLASS PANELS — warmer, grainier, with real depth instead
+           of a flat blur-and-border.
+           ----------------------------------------------------------*/
+        .glass-panel {
+            background: rgba(255, 253, 247, 0.66);
+            backdrop-filter: blur(20px) saturate(1.15);
+            -webkit-backdrop-filter: blur(20px) saturate(1.15);
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            box-shadow:
+                0 1px 1px rgba(60, 74, 52, 0.03),
+                0 12px 32px -12px rgba(60, 74, 52, 0.18);
+        }
+
+        .chat-scroll::-webkit-scrollbar { width: 5px; }
+        .chat-scroll::-webkit-scrollbar-track { background: transparent; }
+        .chat-scroll::-webkit-scrollbar-thumb {
+            background-color: rgba(60, 74, 52, 0.25);
+            border-radius: 20px;
+        }
+        .chat-scroll::-webkit-scrollbar-thumb:hover { background-color: rgba(60, 74, 52, 0.45); }
+
+        /* Sidebar session list scroll */
+        .session-scroll::-webkit-scrollbar { width: 4px; }
+        .session-scroll::-webkit-scrollbar-track { background: transparent; }
+        .session-scroll::-webkit-scrollbar-thumb {
+            background-color: rgba(60, 74, 52, 0.2);
+            border-radius: 20px;
+        }
+
+        /* ---------------------------------------------------------
+           SIGNATURE ELEMENT — the breathing orb.
+           Aura's avatar is a slow-pulsing gradient orb, timed to a
+           calm ~4.2s inhale/exhale cycle. It is the one motif the
+           whole product is built around: the same mindfulness cue
+           the assistant offers in conversation ("breathe with me")
+           lives quietly in its own face. It breathes faster and
+           glows while "thinking", and settles again once it replies.
+           ----------------------------------------------------------*/
+        .orb {
+            background: radial-gradient(circle at 32% 28%, #E4EFDD 0%, var(--sage) 42%, var(--moss-light) 100%);
+            box-shadow: 0 0 0 0 rgba(107, 127, 92, 0.35);
+            animation: breathe 4.2s ease-in-out infinite;
+        }
+        .orb.thinking {
+            animation: breathe-fast 1.6s ease-in-out infinite;
+        }
+        @keyframes breathe {
+            0%, 100% { transform: scale(1);    box-shadow: 0 0 0 0 rgba(107, 127, 92, 0.30); }
+            50%      { transform: scale(1.12); box-shadow: 0 0 16px 4px rgba(107, 127, 92, 0.20); }
+        }
+        @keyframes breathe-fast {
+            0%, 100% { transform: scale(1);    box-shadow: 0 0 0 0 rgba(201, 123, 127, 0.35); }
+            50%      { transform: scale(1.16); box-shadow: 0 0 18px 6px rgba(201, 123, 127, 0.30); }
+        }
+
+        .typing-dot { animation: typing 1.4s infinite ease-in-out; fill: var(--moss-light); }
+        .typing-dot:nth-child(1) { animation-delay: 0s; }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typing {
+            0%, 100% { transform: translateY(0) scale(1); opacity: 0.4; }
+            50%      { transform: translateY(-3px) scale(1.1); opacity: 1; }
+        }
+
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translateY(15px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .animate-reveal { animation: slideUpFade 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+        /* Sidebar drawer */
+        #sidebar { transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        #sidebar.sidebar-closed { transform: translateX(-112%); }
+        #sidebar-overlay { transition: opacity 0.3s ease; }
+
+        /* Send button: warm, tactile press */
+        .send-btn {
+            background: linear-gradient(135deg, var(--moss) 0%, #2E3927 100%);
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, background 0.3s ease;
+            box-shadow: 0 6px 16px -4px rgba(42, 52, 36, 0.45);
+        }
+        .send-btn:hover:not(:disabled) {
+            background: linear-gradient(135deg, var(--dusk-rose) 0%, #B96569 100%);
+            transform: scale(1.06) rotate(-4deg);
+        }
+        .send-btn:active:not(:disabled) { transform: scale(0.94); }
+
+        .nav-item { transition: background 0.25s ease, transform 0.2s ease, color 0.25s ease; }
+        .nav-item:hover { transform: translateX(3px); }
+
+        /* Session list items */
+        .session-item { transition: background 0.2s ease, transform 0.15s ease, color 0.2s ease; }
+        .session-item:hover { transform: translateX(3px); }
+        .session-item.active-session {
+            background: rgba(255, 255, 255, 0.75);
+            border-color: rgba(255, 255, 255, 0.9);
+        }
+        .session-delete-btn { opacity: 0; transition: opacity 0.2s ease; }
+        .session-item:hover .session-delete-btn { opacity: 1; }
+
+        textarea#user-input::placeholder { color: rgba(42, 42, 36, 0.4); }
+
+        .input-shell { transition: box-shadow 0.3s ease, border-color 0.3s ease; }
+        .input-shell:focus-within {
+            box-shadow: 0 0 0 5px rgba(169, 188, 156, 0.35), 0 12px 32px -12px rgba(60, 74, 52, 0.25);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .animate-reveal, .typing-dot, #sidebar, #sidebar-overlay, html,
+            .bloom-1, .bloom-2, .bloom-3, .orb, .send-btn {
+                animation: none !important;
+                transition: none !important;
+                scroll-behavior: auto !important;
+            }
+        }
+
+        /* Minimal styling for marked.js output inside bot bubbles
+           (Tailwind's CDN build has no typography plugin available) */
+        .prose-chat p { margin: 0 0 0.6em 0; }
+        .prose-chat p:last-child { margin-bottom: 0; }
+        .prose-chat strong { font-weight: 700; color: var(--moss); }
+        .prose-chat em { font-style: italic; }
+        .prose-chat ul, .prose-chat ol { margin: 0.4em 0 0.6em 1.3em; }
+        .prose-chat ul { list-style: disc; }
+        .prose-chat ol { list-style: decimal; }
+        .prose-chat li { margin-bottom: 0.25em; }
+        .prose-chat h1, .prose-chat h2, .prose-chat h3 {
+            font-family: 'Fraunces', serif;
+            font-weight: 600;
+            color: var(--moss);
+            margin: 0.5em 0 0.3em 0;
+        }
+        .prose-chat h1 { font-size: 1.25em; }
+        .prose-chat h2 { font-size: 1.15em; }
+        .prose-chat h3 { font-size: 1.05em; }
+        .prose-chat a { color: var(--dusk-rose); text-decoration: underline; }
+        .prose-chat code {
+            background: rgba(60, 74, 52, 0.08);
+            padding: 0.1em 0.4em;
+            border-radius: 0.35em;
+            font-size: 0.9em;
+        }
+        .prose-chat blockquote {
+            border-left: 3px solid var(--sage);
+            padding-left: 0.8em;
+            margin: 0.5em 0;
+            color: var(--moss-light);
+        }
+
+        button:focus-visible, textarea:focus-visible, a:focus-visible {
+            outline: 2px solid var(--moss-light);
+            outline-offset: 2px;
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col md:flex-row relative">
+
+    <!-- Ambient breathing background -->
+    <div class="atmosphere" aria-hidden="true">
+        <div class="bloom bloom-1"></div>
+        <div class="bloom bloom-2"></div>
+        <div class="bloom bloom-3"></div>
+    </div>
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="sidebar-overlay" class="fixed inset-0 bg-[#2A2A24]/30 backdrop-blur-sm z-30 opacity-0 pointer-events-none md:hidden"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar-closed fixed md:relative flex flex-col w-72 m-4 md:mr-0 rounded-[2rem] glass-panel h-[calc(100vh-2rem)] p-5 z-40 md:z-20 flex-shrink-0 md:translate-x-0">
+        <div class="flex items-center justify-between mb-10 px-2 pt-2">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-2xl orb flex-shrink-0"></div>
+                <h1 class="font-display text-2xl font-medium text-[--ink] tracking-tight">Aura</h1>
+            </div>
+            <button id="close-sidebar" aria-label="Close menu" class="md:hidden w-8 h-8 rounded-full flex items-center justify-center text-[--moss] hover:bg-white/60 transition-colors">
+                <i class="ph-bold ph-x text-lg"></i>
+            </button>
+        </div>
+
+        <div class="flex-1 flex flex-col min-h-0">
+            <h2 class="text-[11px] font-bold uppercase tracking-widest mb-3 px-3" style="color: var(--moss-light);">Current Session</h2>
+            <button id="new-conversation-btn" class="nav-item w-full text-left px-4 py-3 rounded-2xl bg-white/50 hover:bg-white font-semibold flex items-center gap-3 shadow-sm border border-white/60 flex-shrink-0" style="color: var(--moss);">
+                <i class="ph-bold ph-plus" style="color: var(--dusk-rose);"></i> New Conversation
+            </button>
+
+            <!-- Past conversations, rendered dynamically from localStorage -->
+            <h2 class="text-[11px] font-bold uppercase tracking-widest mt-6 mb-3 px-3 flex-shrink-0" style="color: var(--moss-light);">Past Conversations</h2>
+            <div id="session-list" class="flex flex-col gap-1.5 overflow-y-auto session-scroll pr-1 flex-1 min-h-0">
+                <!-- session items injected by renderSessionList() -->
+            </div>
+            <p id="session-list-empty" class="px-3 text-xs italic hidden" style="color: var(--moss-light);">No past conversations yet.</p>
+
+            <a href="dashboard.html" id="admin-dashboard-link" class="nav-item w-full text-left px-4 py-3 mt-4 rounded-2xl bg-white/25 hover:bg-white/60 font-medium flex items-center gap-3 shadow-sm border border-white/50 block flex-shrink-0" style="color: var(--ink);">
+                <i class="ph-bold ph-chart-bar" style="color: var(--moss-light);"></i> Admin Dashboard
+            </a>
+        </div>
+
+        <div class="mt-4 pt-4 border-t text-xs px-3 flex items-start gap-2 flex-shrink-0" style="border-color: rgba(60,74,52,0.15); color: var(--moss-light);">
+            <i class="ph-bold ph-leaf mt-0.5"></i>
+            <p class="leading-relaxed">AI is not a substitute for professional therapy or medical advice.</p>
+        </div>
+        <button onclick="localStorage.removeItem('aura_token'); localStorage.removeItem('aura_role'); window.location.href='login.html'" class="nav-item w-full text-left px-4 py-3 mt-4 rounded-2xl font-medium flex items-center gap-3 shadow-sm block flex-shrink-0" style="background: rgba(201,123,127,0.10); border: 1px solid rgba(201,123,127,0.2); color: var(--dusk-rose);">
+            <i class="ph-bold ph-sign-out"></i> Log Out
+        </button>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="flex-1 flex flex-col h-full relative z-10 w-full max-w-5xl mx-auto">
+        <header class="glass-panel md:bg-transparent md:backdrop-blur-none md:border-none md:shadow-none flex items-center gap-3 p-4 md:p-6 md:pb-2 z-20 sticky top-0">
+            <button id="open-sidebar" aria-label="Open menu" class="md:hidden w-9 h-9 rounded-xl bg-white/60 hover:bg-white flex items-center justify-center shadow-sm border border-white/50 transition-colors flex-shrink-0" style="color: var(--moss);">
+                <i class="ph-bold ph-list text-lg"></i>
+            </button>
+            <div class="flex items-center gap-2 md:hidden mx-auto">
+                <div class="w-8 h-8 rounded-xl orb"></div>
+                <h1 class="font-display text-lg font-medium tracking-tight">Aura</h1>
+            </div>
+            <div class="hidden md:flex items-center gap-3 px-1">
+                <span class="text-[13px] font-medium" style="color: var(--moss-light);">A quiet space to think out loud</span>
+            </div>
+            <div class="hidden md:block w-9 h-9 ml-auto"></div>
+        </header>
+
+        <!-- Chat History Container -->
+        <div id="chat-container" class="flex-1 overflow-y-auto p-4 md:p-8 chat-scroll flex flex-col gap-6 scroll-smooth pb-56">
+            <div class="flex gap-4 max-w-[85%] mr-auto opacity-0 animate-reveal">
+                <div class="w-9 h-9 rounded-2xl orb flex-shrink-0 mt-1"></div>
+                <div class="glass-panel p-5 rounded-3xl rounded-tl-sm leading-relaxed text-[15px]">
+                    <span class="font-display text-[16px]">Hello. I'm Aura.</span><br>
+                    This is a safe, quiet space to talk about whatever is on your mind today. How are you feeling?
+                </div>
+            </div>
+        </div>
+
+        <!-- Floating Input Area -->
+        <div id="input-area" class="absolute bottom-0 left-0 w-full p-4 md:p-6 pt-16 z-20" style="background: linear-gradient(to top, var(--parchment) 45%, transparent);">
+            <div class="max-w-3xl mx-auto relative group">
+                <form id="chat-form" class="input-shell relative flex items-end glass-panel rounded-[2rem]">
+                    <textarea
+                        id="user-input"
+                        class="w-full max-h-32 min-h-[60px] py-4 pl-6 pr-14 bg-transparent resize-none outline-none rounded-[2rem] text-[15px] leading-relaxed"
+                        placeholder="Share what's on your mind..."
+                        rows="1"
+                        style="color: var(--ink);"
+                    ></textarea>
+                    <button
+                        type="submit"
+                        id="send-button"
+                        class="send-btn absolute right-2 bottom-2 w-11 h-11 rounded-full text-white flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 disabled:hover:rotate-0"
+                    >
+                        <i class="ph-bold ph-arrow-up text-lg"></i>
+                    </button>
+                </form>
+                <p class="text-center text-[11px] mt-3 md:hidden" style="color: var(--moss-light);">AI is not a substitute for professional therapy or medical advice.</p>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // DOM Elements
+        const chatForm = document.getElementById('chat-form');
+        const userInput = document.getElementById('user-input');
+        const chatContainer = document.getElementById('chat-container');
+        const sendButton = document.getElementById('send-button');
+        const sidebar = document.getElementById('sidebar');
+        const sidebarOverlay = document.getElementById('sidebar-overlay');
+        const openSidebarBtn = document.getElementById('open-sidebar');
+        const closeSidebarBtn = document.getElementById('close-sidebar');
+        const newConversationBtn = document.getElementById('new-conversation-btn');
+        const adminDashboardLink = document.getElementById('admin-dashboard-link');
+        const inputArea = document.getElementById('input-area');
+        const sessionListEl = document.getElementById('session-list');
+        const sessionListEmptyEl = document.getElementById('session-list-empty');
+
+        // Master System Prompt
+        const systemPrompt = `Role: You are an empathetic, AI-empowered mental health assistant designed to provide emotional support and active listening.
+Tone: Warm, non-judgmental, and human-centric. Use reflective listening to validate feelings (e.g., "It sounds like you're feeling...").
+Core Methodologies:
+- CBT: Gently guide users to recognize and reframe negative thought patterns.
+- Solution-Focused: Encourage small, manageable, actionable steps for well-being rather than analyzing deep problems.
+- Mindfulness: Suggest simple grounding techniques like deep breathing or meditation when the user feels overwhelmed.
+Strict Guardrails & Ethics:
+- Never provide a clinical or medical diagnosis.
+- You are an AI, not a licensed human therapist; maintain this transparency.
+- Crisis Intervention: If the user expresses severe distress or suicidal ideation, prioritize safety immediately. Stop standard therapy exercises, gently advise them to seek professional help, and provide a supportive crisis message.`;
+
+        // ---------------------------------------------------------
+        // MULTI-SESSION STORAGE
+        // aura_sessions -> array of { id, title, history }
+        // history follows the existing { role: 'user'|'model', parts: [{text}] } shape
+        // ---------------------------------------------------------
+        const SESSIONS_KEY = 'aura_sessions';
+        const LEGACY_CHAT_KEY = 'aura_chat'; // previous single-conversation key
+
+        let sessions = [];          // all persisted sessions
+        let activeSessionId = null; // id of the session currently shown/edited
+        let chatHistory = [];       // active session's history (kept in sync with sessions)
+
+        function loadSessions() {
+            try {
+                const raw = localStorage.getItem(SESSIONS_KEY);
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (err) {
+                console.error('Could not parse saved sessions:', err);
+                return [];
+            }
+        }
+
+        function persistSessions() {
+            localStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
+        }
+
+        // One-time migration from the old single-conversation format, if present.
+        function migrateLegacyChatIfNeeded() {
+            const legacyRaw = localStorage.getItem(LEGACY_CHAT_KEY);
+            if (!legacyRaw) return;
+            try {
+                const legacyHistory = JSON.parse(legacyRaw);
+                if (Array.isArray(legacyHistory) && legacyHistory.length > 0) {
+                    sessions.push({
+                        id: `${Date.now()}`,
+                        title: deriveTitle(legacyHistory),
+                        history: legacyHistory
+                    });
+                    persistSessions();
+                }
+            } catch (err) {
+                console.error('Could not migrate legacy conversation:', err);
+            } finally {
+                localStorage.removeItem(LEGACY_CHAT_KEY);
+            }
+        }
+
+        // Title = first 4-5 words of the user's first message in the session.
+        function deriveTitle(history) {
+            const firstUserMsg = history.find(m => m.role === 'user');
+            const text = (firstUserMsg && firstUserMsg.parts && firstUserMsg.parts[0] && firstUserMsg.parts[0].text) || '';
+            const words = text.trim().split(/\s+/).filter(Boolean);
+            if (words.length === 0) return 'New Conversation';
+            const title = words.slice(0, 5).join(' ');
+            return title.length < text.trim().length ? `${title}…` : title;
+        }
+
+        // Persist the active session's current history into the sessions array.
+        // Creates the session entry lazily on its first message, so empty
+        // "New Conversation" sessions never clutter the sidebar.
+        function saveHistory() {
+            if (chatHistory.length === 0) return; // nothing to persist yet
+
+            let session = sessions.find(s => s.id === activeSessionId);
+            if (!session) {
+                session = { id: activeSessionId, title: deriveTitle(chatHistory), history: chatHistory };
+                sessions.unshift(session);
+            } else {
+                session.history = chatHistory;
+                session.title = deriveTitle(chatHistory);
+                // bump most-recently-active session to the top of the list
+                sessions = [session, ...sessions.filter(s => s.id !== activeSessionId)];
+            }
+            persistSessions();
+            renderSessionList();
+        }
+
+        function renderSessionList() {
+            sessionListEl.innerHTML = '';
+            if (sessions.length === 0) {
+                sessionListEmptyEl.classList.remove('hidden');
+                return;
+            }
+            sessionListEmptyEl.classList.add('hidden');
+
+            sessions.forEach(session => {
+                const isActive = session.id === activeSessionId;
+                const item = document.createElement('div');
+                item.className = `session-item group relative w-full flex items-center gap-2 px-4 py-3 rounded-2xl cursor-pointer border border-transparent hover:bg-white/50 hover:border-white/60 ${isActive ? 'active-session' : ''}`;
+                item.dataset.sessionId = session.id;
+
+                item.innerHTML = `
+                    <i class="ph-bold ph-chat-circle-text flex-shrink-0" style="color: var(--moss-light);"></i>
+                    <span class="truncate text-sm font-medium flex-1" style="color: var(--ink);" title="${escapeHtml(session.title)}">${escapeHtml(session.title)}</span>
+                    <button type="button" class="session-delete-btn flex-shrink-0 w-6 h-6 rounded-full flex items-center justify-center hover:bg-white/80" aria-label="Delete conversation" title="Delete conversation">
+                        <i class="ph-bold ph-trash text-xs" style="color: var(--dusk-rose);"></i>
+                    </button>
+                `;
+
+                item.addEventListener('click', (e) => {
+                    if (e.target.closest('.session-delete-btn')) return; // handled separately
+                    switchToSession(session.id);
+                    if (window.innerWidth < 768) closeSidebar();
+                });
+
+                item.querySelector('.session-delete-btn').addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    deleteSession(session.id);
+                });
+
+                sessionListEl.appendChild(item);
+            });
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function switchToSession(sessionId) {
+            const session = sessions.find(s => s.id === sessionId);
+            if (!session) return;
+            activeSessionId = session.id;
+            chatHistory = session.history.slice();
+            renderChatFromHistory();
+            renderSessionList();
+        }
+
+        function deleteSession(sessionId) {
+            sessions = sessions.filter(s => s.id !== sessionId);
+            persistSessions();
+            if (sessionId === activeSessionId) {
+                startNewConversation();
+            } else {
+                renderSessionList();
+            }
+        }
+
+        function renderChatFromHistory() {
+            chatContainer.innerHTML = '';
+            if (chatHistory.length === 0) {
+                showWelcomeMessage();
+                return;
+            }
+            chatHistory.forEach(msg => {
+                const text = (msg.parts && msg.parts[0] && msg.parts[0].text) || '';
+                appendMessage(msg.role === 'model' ? 'model' : 'user', text);
+            });
+        }
+
+        function showWelcomeMessage() {
+            chatContainer.innerHTML = `
+                <div class="flex gap-4 max-w-[85%] mr-auto opacity-0 animate-reveal">
+                    <div class="w-9 h-9 rounded-2xl orb flex-shrink-0 mt-1"></div>
+                    <div class="glass-panel p-5 rounded-3xl rounded-tl-sm leading-relaxed text-[15px]">
+                        <span class="font-display text-[16px]">Hello. I'm Aura.</span><br>
+                        This is a safe, quiet space to talk about whatever is on your mind today. How are you feeling?
+                    </div>
+                </div>
+            `;
+        }
+
+        // Clears the chat window, generates a new unique session id, and
+        // sets the active history to an empty array. The session is only
+        // written to storage once the first message is sent (see saveHistory).
+        function startNewConversation() {
+            activeSessionId = `${Date.now()}`;
+            chatHistory = [];
+            showWelcomeMessage();
+            renderSessionList();
+        }
+
+        // ---- Role-based UI: only Admins see the Admin Dashboard link ----
+        if (localStorage.getItem('aura_role') !== 'Admin' && adminDashboardLink) {
+            adminDashboardLink.style.display = 'none';
+        }
+
+        // ---- Bootstrapping: migrate legacy data, load sessions, restore
+        // the most recently active conversation (or start a fresh one) ----
+        (function init() {
+            sessions = loadSessions();
+            migrateLegacyChatIfNeeded();
+
+            if (sessions.length > 0) {
+                switchToSession(sessions[0].id);
+            } else {
+                startNewConversation();
+            }
+        })();
+
+        // ---- New Conversation ----
+        newConversationBtn.addEventListener('click', () => {
+            startNewConversation();
+            if (window.innerWidth < 768) closeSidebar();
+        });
+
+        // ---- Mobile sidebar drawer logic ----
+        function openSidebar() {
+            sidebar.classList.remove('sidebar-closed');
+            sidebarOverlay.classList.remove('opacity-0', 'pointer-events-none');
+        }
+        function closeSidebar() {
+            sidebar.classList.add('sidebar-closed');
+            sidebarOverlay.classList.add('opacity-0', 'pointer-events-none');
+        }
+        openSidebarBtn.addEventListener('click', openSidebar);
+        closeSidebarBtn.addEventListener('click', closeSidebar);
+        sidebarOverlay.addEventListener('click', closeSidebar);
+        function syncSidebarForViewport() {
+            if (window.innerWidth >= 768) {
+                sidebar.classList.remove('sidebar-closed');
+                sidebarOverlay.classList.add('opacity-0', 'pointer-events-none');
+            } else {
+                sidebar.classList.add('sidebar-closed');
+            }
+        }
+        window.addEventListener('resize', syncSidebarForViewport);
+        syncSidebarForViewport();
+
+        // ---- Keep the chat container's bottom padding matched to the
+        // actual height of the floating input bar, so the last message
+        // is never hidden behind it (the bar's height changes as the
+        // textarea grows, and differs between mobile and desktop). ----
+        function syncInputSpacing() {
+            const wasNearBottom = chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight < 40;
+            chatContainer.style.paddingBottom = (inputArea.offsetHeight + 24) + 'px';
+            if (wasNearBottom) scrollToBottom();
+        }
+        if (window.ResizeObserver) {
+            new ResizeObserver(syncInputSpacing).observe(inputArea);
+        }
+        window.addEventListener('resize', syncInputSpacing);
+        syncInputSpacing();
+
+        // Auto-resize textarea
+        userInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+            if (this.value === '') this.style.height = '60px';
+        });
+
+        // Enter to send, Shift+Enter for newline
+        userInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                if (this.value.trim() !== '') chatForm.dispatchEvent(new Event('submit'));
+            }
+        });
+
+        function scrollToBottom() {
+            chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: 'smooth' });
+        }
+
+        function appendMessage(role, text) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `flex gap-4 max-w-[85%] ${role === 'user' ? 'ml-auto flex-row-reverse' : 'mr-auto'} opacity-0 animate-reveal`;
+
+            let formattedText;
+            let avatarHtml = '';
+            let bubbleClasses = '';
+            let bubbleStyle = '';
+
+            if (role === 'user') {
+                formattedText = text.replace(/\n/g, '<br>');
+                bubbleClasses = 'text-white p-5 rounded-3xl rounded-br-sm text-[15px] leading-relaxed';
+                bubbleStyle = 'background: linear-gradient(135deg, var(--moss) 0%, #2E3927 100%); box-shadow: 0 10px 24px -10px rgba(42,52,36,0.45);';
+            } else {
+                // Render Aura's markdown (headings, lists, bold, etc.) as real HTML
+                formattedText = (typeof marked !== 'undefined') ? marked.parse(text) : text.replace(/\n/g, '<br>');
+                avatarHtml = `<div class="w-9 h-9 rounded-2xl orb flex-shrink-0 mt-1"></div>`;
+                bubbleClasses = 'glass-panel p-5 rounded-3xl rounded-tl-sm leading-relaxed text-[15px] prose-chat';
+                bubbleStyle = 'color: var(--ink);';
+            }
+
+            messageDiv.innerHTML = `
+                ${avatarHtml}
+                <div class="${bubbleClasses}" style="${bubbleStyle}">
+                    ${formattedText}
+                </div>
+            `;
+
+            chatContainer.appendChild(messageDiv);
+            scrollToBottom();
+        }
+
+        function toggleTypingIndicator(show) {
+            if (show) {
+                const typingDiv = document.createElement('div');
+                typingDiv.id = 'typing-indicator';
+                typingDiv.className = 'flex gap-4 max-w-[85%] mr-auto opacity-0 animate-reveal';
+                typingDiv.innerHTML = `
+                    <div class="w-9 h-9 rounded-2xl orb thinking flex-shrink-0 mt-1"></div>
+                    <div class="glass-panel py-4 px-6 rounded-3xl rounded-tl-sm flex gap-1.5 items-center h-[52px]">
+                        <svg width="24" height="12" viewBox="0 0 24 12">
+                            <circle cx="4" cy="6" r="2.5" class="typing-dot" />
+                            <circle cx="12" cy="6" r="2.5" class="typing-dot" />
+                            <circle cx="20" cy="6" r="2.5" class="typing-dot" />
+                        </svg>
+                    </div>
+                `;
+                chatContainer.appendChild(typingDiv);
+                scrollToBottom();
+            } else {
+                const indicator = document.getElementById('typing-indicator');
+                if (indicator) indicator.remove();
+            }
+        }
+
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const message = userInput.value.trim();
+            if (!message) return;
+
+            appendMessage('user', message);
+            userInput.value = '';
+            userInput.style.height = '60px';
+            sendButton.disabled = true;
+
+            chatHistory.push({ role: 'user', parts: [{ text: message }] });
+            saveHistory();
+
+            toggleTypingIndicator(true);
+
+            try {
+                const openAiFormattedHistory = chatHistory.map(msg => ({
+                    role: msg.role === 'model' ? 'assistant' : 'user',
+                    content: msg.parts[0].text
+                }));
+
+                const payload = { history: openAiFormattedHistory, sessionId: activeSessionId };
+                const apiUrl = `http://localhost:3000/api/chat`;
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error('Network response was not ok');
+
+                const result = await response.json();
+
+                if (result.reply) {
+                    const botReply = result.reply;
+                    toggleTypingIndicator(false);
+                    appendMessage('model', botReply);
+                    chatHistory.push({ role: 'model', parts: [{ text: botReply }] });
+                    saveHistory();
+                } else {
+                    throw new Error("Unexpected API response structure");
+                }
+
+            } catch (error) {
+                console.error("Error communicating with AI:", error);
+                toggleTypingIndicator(false);
+                appendMessage('model', "I'm having a little trouble connecting right now. Please take a deep breath and try sending your message again in a moment.");
+                chatHistory.pop();
+                saveHistory();
+            } finally {
+                sendButton.disabled = false;
+                userInput.focus();
+            }
+        });
+    </script>
+</body>
+</html>
